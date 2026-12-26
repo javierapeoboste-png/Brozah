@@ -1,0 +1,505 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMINISTRADOR', 'GERENTE', 'SUPERVISOR', 'VENDEDOR', 'BODEGUERO', 'CAJERO'];
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             isValidRole(data.activeRole) &&
+             data.activeBranchId is string && data.activeBranchId.size() <= 128;
+    }
+
+    function isValidBranch(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 80 &&
+             data.ciudad is string && data.ciudad.size() >= 1 && data.ciudad.size() <= 60 &&
+             data.comuna is string && data.comuna.size() >= 1 && data.comuna.size() <= 60 &&
+             data.direccion is string && data.direccion.size() >= 1 && data.direccion.size() <= 160 &&
+             data.latitud is number && data.latitud >= -90 && data.latitud <= 90 &&
+             data.longitud is number && data.longitud >= -180 && data.longitud <= 180 &&
+             data.bodegaPrincipal is bool &&
+             data.activa is bool;
+    }
+
+    function isValidProduct(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 &&
+             data.codigoBarras is string && data.codigoBarras.size() <= 64 &&
+             data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120 &&
+             data.marca is string && data.marca.size() <= 60 &&
+             data.categoria is string && data.categoria.size() >= 1 && data.categoria.size() <= 60 &&
+             data.subcategoria is string && data.subcategoria.size() <= 60 &&
+             data.precioCompra is int && data.precioCompra >= 0 &&
+             data.precioVenta is int && data.precioVenta >= 0 &&
+             data.descuentoPct is int && data.descuentoPct >= 0 && data.descuentoPct <= 90 &&
+             data.stockActual is int && data.stockActual >= 0 &&
+             data.stockMinimo is int && data.stockMinimo >= 0 &&
+             data.tallas is string && data.tallas.size() <= 120 &&
+             data.colores is string && data.colores.size() <= 120 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.fotoUri is string && data.fotoUri.size() <= 500 &&
+             data.estado in ['ACTIVO', 'INACTIVO', 'AGOTADO'];
+    }
+
+    function isValidInventoryMovement(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+             data.productNombre is string && data.productNombre.size() >= 1 && data.productNombre.size() <= 120 &&
+             data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 &&
+             data.tipo in ['ENTRADA', 'SALIDA', 'TRANSFERENCIA', 'AJUSTE', 'PERDIDA', 'DANO'] &&
+             data.cantidad is int && data.cantidad >= 1 &&
+             data.sucursalOrigen is string && data.sucursalOrigen.size() <= 80 &&
+             data.sucursalDestino is string && data.sucursalDestino.size() <= 80 &&
+             data.motivo is string && data.motivo.size() <= 200 &&
+             data.usuarioNombre is string && data.usuarioNombre.size() >= 1 && data.usuarioNombre.size() <= 80;
+    }
+
+    function isValidSale(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.folio is string && data.folio.size() >= 1 && data.folio.size() <= 40 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.branchNombre is string && data.branchNombre.size() >= 1 && data.branchNombre.size() <= 80 &&
+             data.vendedorNombre is string && data.vendedorNombre.size() >= 1 && data.vendedorNombre.size() <= 80 &&
+             data.clienteId is string && data.clienteId.size() <= 128 &&
+             data.clienteNombre is string && data.clienteNombre.size() >= 1 && data.clienteNombre.size() <= 80 &&
+             data.itemsResumen is string && data.itemsResumen.size() >= 1 && data.itemsResumen.size() <= 500 &&
+             data.itemsCount is int && data.itemsCount >= 1 &&
+             data.subtotalNeto is int && data.subtotalNeto >= 0 &&
+             data.ivaMonto is int && data.ivaMonto >= 0 &&
+             data.ivaPct is int && data.ivaPct >= 0 && data.ivaPct <= 30 &&
+             data.descuentoTotal is int && data.descuentoTotal >= 0 &&
+             data.totalClp is int && data.totalClp >= 0 &&
+             data.medioPago in ['EFECTIVO', 'DEBITO', 'CREDITO', 'TRANSFERENCIA', 'WEBPAY'] &&
+             data.estado in ['COMPLETADA', 'ANULADA', 'DEVUELTA'];
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.numeroPedido is string && data.numeroPedido.size() >= 1 && data.numeroPedido.size() <= 40 &&
+             data.clienteId is string && data.clienteId.size() <= 128 &&
+             data.clienteNombre is string && data.clienteNombre.size() >= 1 && data.clienteNombre.size() <= 80 &&
+             data.clienteTelefono is string && data.clienteTelefono.size() <= 40 &&
+             data.tipoEntrega in ['DOMICILIO', 'RETIRO_TIENDA'] &&
+             data.direccion is string && data.direccion.size() >= 1 && data.direccion.size() <= 200 &&
+             data.comuna is string && data.comuna.size() >= 1 && data.comuna.size() <= 60 &&
+             data.latitud is number && data.latitud >= -90 && data.latitud <= 90 &&
+             data.longitud is number && data.longitud >= -180 && data.longitud <= 180 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.itemsResumen is string && data.itemsResumen.size() >= 1 && data.itemsResumen.size() <= 500 &&
+             data.totalClp is int && data.totalClp >= 0 &&
+             data.estado in ['RECIBIDO', 'CONFIRMADO', 'PREPARANDO', 'ENVIADO', 'ENTREGADO', 'CANCELADO', 'DEVUELTO'] &&
+             data.repartidor is string && data.repartidor.size() <= 80;
+    }
+
+    function isValidCustomer(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 80 &&
+             data.rut is string && data.rut.size() <= 20 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.telefono is string && data.telefono.size() <= 40 &&
+             data.direccion is string && data.direccion.size() <= 200 &&
+             data.comuna is string && data.comuna.size() <= 60 &&
+             data.preferencias is string && data.preferencias.size() <= 200 &&
+             data.reclamosCount is int && data.reclamosCount >= 0 &&
+             data.ultimoReclamo is string && data.ultimoReclamo.size() <= 300 &&
+             data.totalComprasClp is int && data.totalComprasClp >= 0 &&
+             data.cantidadCompras is int && data.cantidadCompras >= 0;
+    }
+
+    function isValidSupplier(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.razonSocial is string && data.razonSocial.size() >= 1 && data.razonSocial.size() <= 100 &&
+             data.rut is string && data.rut.size() <= 20 &&
+             data.contacto is string && data.contacto.size() <= 80 &&
+             data.telefono is string && data.telefono.size() <= 40 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.categoria is string && data.categoria.size() <= 60 &&
+             data.cuentaPendienteClp is int && data.cuentaPendienteClp >= 0 &&
+             data.ultimaOrdenEstado in ['SIN_ORDENES', 'ORDEN_EMITIDA', 'EN_TRANSITO', 'RECIBIDA'] &&
+             data.ultimaOrdenTotalClp is int && data.ultimaOrdenTotalClp >= 0;
+    }
+
+    function isValidCashSession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.branchNombre is string && data.branchNombre.size() >= 1 && data.branchNombre.size() <= 80 &&
+             data.cajeroNombre is string && data.cajeroNombre.size() >= 1 && data.cajeroNombre.size() <= 80 &&
+             data.montoInicialClp is int && data.montoInicialClp >= 0 &&
+             data.ingresosEfectivoClp is int && data.ingresosEfectivoClp >= 0 &&
+             data.ingresosTarjetaClp is int && data.ingresosTarjetaClp >= 0 &&
+             data.ingresosTransferenciaClp is int && data.ingresosTransferenciaClp >= 0 &&
+             data.egresosClp is int && data.egresosClp >= 0 &&
+             data.arqueoRealClp is int && data.arqueoRealClp >= 0 &&
+             data.diferenciaClp is int &&
+             data.estado in ['ABIERTA', 'CERRADA'];
+    }
+
+    function isValidFinanceEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.concepto is string && data.concepto.size() >= 1 && data.concepto.size() <= 120 &&
+             data.categoria is string && data.categoria.size() >= 1 && data.categoria.size() <= 60 &&
+             data.tipo in ['INGRESO', 'GASTO'] &&
+             data.montoClp is int && data.montoClp >= 0 &&
+             data.medioPago is string && data.medioPago.size() >= 1 && data.medioPago.size() <= 40 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.comprobante is string && data.comprobante.size() <= 60;
+    }
+
+    function isValidStaffMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             isValidRole(data.rol) &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.activo is bool;
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.actorNombre is string && data.actorNombre.size() >= 1 && data.actorNombre.size() <= 80 &&
+             data.actorRol is string && data.actorRol.size() >= 1 && data.actorRol.size() <= 40 &&
+             data.modulo is string && data.modulo.size() >= 1 && data.modulo.size() <= 60 &&
+             data.accion is string && data.accion.size() >= 1 && data.accion.size() <= 80 &&
+             data.detalle is string && data.detalle.size() >= 1 && data.detalle.size() <= 300;
+    }
+
+    function isValidStoreConfig(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.razonSocial is string && data.razonSocial.size() >= 1 && data.razonSocial.size() <= 100 &&
+             data.rutEmpresa is string && data.rutEmpresa.size() <= 20 &&
+             data.giro is string && data.giro.size() <= 120 &&
+             data.ivaPct is int && data.ivaPct >= 0 && data.ivaPct <= 30 &&
+             data.moneda is string && data.moneda.size() >= 1 && data.moneda.size() <= 10 &&
+             data.notificacionesStockBajo is bool &&
+             data.notificacionesPedidos is bool &&
+             data.offlinePosSync is bool;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'activeRole', 'activeBranchId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeRole', 'activeBranchId', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeRole', 'activeBranchId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Sucursales
+      match /branches/{branchId} {
+        allow get: if isOwner(userId) && isValidId(branchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(branchId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'nombre', 'ciudad', 'comuna', 'direccion', 'latitud', 'longitud', 'bodegaPrincipal', 'activa', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'nombre', 'ciudad', 'comuna', 'direccion', 'latitud', 'longitud', 'bodegaPrincipal', 'activa', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidBranch(incoming());
+
+        allow update: if isOwner(userId) && isValidId(branchId) &&
+                         isValidBranch(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'ciudad', 'comuna', 'direccion', 'latitud', 'longitud', 'bodegaPrincipal', 'activa', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(branchId);
+      }
+
+      // Productos
+      match /products/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(productId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'sku', 'codigoBarras', 'nombre', 'marca', 'categoria', 'subcategoria', 'precioCompra', 'precioVenta', 'descuentoPct', 'stockActual', 'stockMinimo', 'tallas', 'colores', 'branchId', 'fotoUri', 'estado', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sku', 'codigoBarras', 'nombre', 'marca', 'categoria', 'subcategoria', 'precioCompra', 'precioVenta', 'descuentoPct', 'stockActual', 'stockMinimo', 'tallas', 'colores', 'branchId', 'fotoUri', 'estado', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProduct(incoming());
+
+        allow update: if isOwner(userId) && isValidId(productId) &&
+                         isValidProduct(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'codigoBarras', 'nombre', 'marca', 'categoria', 'subcategoria', 'precioCompra', 'precioVenta', 'descuentoPct', 'stockActual', 'stockMinimo', 'tallas', 'colores', 'branchId', 'fotoUri', 'estado', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      // Movimientos de Inventario
+      match /inventoryMovements/{movementId} {
+        allow get: if isOwner(userId) && isValidId(movementId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(movementId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'productId', 'productNombre', 'sku', 'tipo', 'cantidad', 'sucursalOrigen', 'sucursalDestino', 'motivo', 'usuarioNombre', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productId', 'productNombre', 'sku', 'tipo', 'cantidad', 'sucursalOrigen', 'sucursalDestino', 'motivo', 'usuarioNombre', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidInventoryMovement(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(movementId);
+      }
+
+      // Ventas POS y Boletas
+      match /sales/{saleId} {
+        allow get: if isOwner(userId) && isValidId(saleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(saleId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'folio', 'branchId', 'branchNombre', 'vendedorNombre', 'clienteId', 'clienteNombre', 'itemsResumen', 'itemsCount', 'subtotalNeto', 'ivaMonto', 'ivaPct', 'descuentoTotal', 'totalClp', 'medioPago', 'estado', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'folio', 'branchId', 'branchNombre', 'vendedorNombre', 'clienteId', 'clienteNombre', 'itemsResumen', 'itemsCount', 'subtotalNeto', 'ivaMonto', 'ivaPct', 'descuentoTotal', 'totalClp', 'medioPago', 'estado', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidSale(incoming());
+
+        allow update: if isOwner(userId) && isValidId(saleId) &&
+                         isValidSale(incoming()) &&
+                         existing().estado == 'COMPLETADA' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(saleId);
+      }
+
+      // Pedidos Online y Despacho
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(orderId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'numeroPedido', 'clienteId', 'clienteNombre', 'clienteTelefono', 'tipoEntrega', 'direccion', 'comuna', 'latitud', 'longitud', 'branchId', 'itemsResumen', 'totalClp', 'estado', 'repartidor', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'numeroPedido', 'clienteId', 'clienteNombre', 'clienteTelefono', 'tipoEntrega', 'direccion', 'comuna', 'latitud', 'longitud', 'branchId', 'itemsResumen', 'totalClp', 'estado', 'repartidor', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidOrder(incoming());
+
+        allow update: if isOwner(userId) && isValidId(orderId) &&
+                         isValidOrder(incoming()) &&
+                         !(existing().estado in ['CANCELADO', 'DEVUELTO']) &&
+                         (existing().estado != 'ENTREGADO' || incoming().estado == 'DEVUELTO') &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'repartidor', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(orderId);
+      }
+
+      // Clientes
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(customerId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'nombre', 'rut', 'email', 'telefono', 'direccion', 'comuna', 'preferencias', 'reclamosCount', 'ultimoReclamo', 'totalComprasClp', 'cantidadCompras', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'nombre', 'rut', 'email', 'telefono', 'direccion', 'comuna', 'preferencias', 'reclamosCount', 'ultimoReclamo', 'totalComprasClp', 'cantidadCompras', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCustomer(incoming());
+
+        allow update: if isOwner(userId) && isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'rut', 'email', 'telefono', 'direccion', 'comuna', 'preferencias', 'reclamosCount', 'ultimoReclamo', 'totalComprasClp', 'cantidadCompras', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // Proveedores
+      match /suppliers/{supplierId} {
+        allow get: if isOwner(userId) && isValidId(supplierId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(supplierId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'razonSocial', 'rut', 'contacto', 'telefono', 'email', 'categoria', 'cuentaPendienteClp', 'ultimaOrdenEstado', 'ultimaOrdenTotalClp', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'razonSocial', 'rut', 'contacto', 'telefono', 'email', 'categoria', 'cuentaPendienteClp', 'ultimaOrdenEstado', 'ultimaOrdenTotalClp', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidSupplier(incoming());
+
+        allow update: if isOwner(userId) && isValidId(supplierId) &&
+                         isValidSupplier(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['razonSocial', 'rut', 'contacto', 'telefono', 'email', 'categoria', 'cuentaPendienteClp', 'ultimaOrdenEstado', 'ultimaOrdenTotalClp', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(supplierId);
+      }
+
+      // Sesiones de Caja
+      match /cashSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(sessionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'branchId', 'branchNombre', 'cajeroNombre', 'montoInicialClp', 'ingresosEfectivoClp', 'ingresosTarjetaClp', 'ingresosTransferenciaClp', 'egresosClp', 'arqueoRealClp', 'diferenciaClp', 'estado', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'branchId', 'branchNombre', 'cajeroNombre', 'montoInicialClp', 'ingresosEfectivoClp', 'ingresosTarjetaClp', 'ingresosTransferenciaClp', 'egresosClp', 'arqueoRealClp', 'diferenciaClp', 'estado', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCashSession(incoming());
+
+        allow update: if isOwner(userId) && isValidId(sessionId) &&
+                         isValidCashSession(incoming()) &&
+                         existing().estado == 'ABIERTA' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['ingresosEfectivoClp', 'ingresosTarjetaClp', 'ingresosTransferenciaClp', 'egresosClp', 'arqueoRealClp', 'diferenciaClp', 'estado', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      // Ingresos y Gastos
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(expenseId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'concepto', 'categoria', 'tipo', 'montoClp', 'medioPago', 'branchId', 'comprobante', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'concepto', 'categoria', 'tipo', 'montoClp', 'medioPago', 'branchId', 'comprobante', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidFinanceEntry(incoming());
+
+        allow update: if isOwner(userId) && isValidId(expenseId) &&
+                         isValidFinanceEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['concepto', 'categoria', 'tipo', 'montoClp', 'medioPago', 'branchId', 'comprobante', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(expenseId);
+      }
+
+      // Personal y Roles
+      match /staff/{staffId} {
+        allow get: if isOwner(userId) && isValidId(staffId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(staffId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'nombre', 'email', 'rol', 'branchId', 'activo', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'nombre', 'email', 'rol', 'branchId', 'activo', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidStaffMember(incoming());
+
+        allow update: if isOwner(userId) && isValidId(staffId) &&
+                         isValidStaffMember(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'email', 'rol', 'branchId', 'activo', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(staffId);
+      }
+
+      // Auditoría Administrativa (inmutable)
+      match /auditLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'actorNombre', 'actorRol', 'modulo', 'accion', 'detalle', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'actorNombre', 'actorRol', 'modulo', 'accion', 'detalle', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidAuditLog(incoming());
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Configuración de Tienda
+      match /storeConfig/{configId} {
+        allow get: if isOwner(userId) && isValidId(configId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(configId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'razonSocial', 'rutEmpresa', 'giro', 'ivaPct', 'moneda', 'notificacionesStockBajo', 'notificacionesPedidos', 'offlinePosSync', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'razonSocial', 'rutEmpresa', 'giro', 'ivaPct', 'moneda', 'notificacionesStockBajo', 'notificacionesPedidos', 'offlinePosSync', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidStoreConfig(incoming());
+
+        allow update: if isOwner(userId) && isValidId(configId) &&
+                         isValidStoreConfig(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['razonSocial', 'rutEmpresa', 'giro', 'ivaPct', 'moneda', 'notificacionesStockBajo', 'notificacionesPedidos', 'offlinePosSync', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(configId);
+      }
+    }
+  }
+}

@@ -1,0 +1,326 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil del operador autenticado y rol activo en AZAH Admin",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "activeRole": {
+          "type": "string",
+          "enum": ["ADMINISTRADOR", "GERENTE", "SUPERVISOR", "VENDEDOR", "BODEGUERO", "CAJERO"]
+        },
+        "activeBranchId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "activeRole", "activeBranchId", "createdAt", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Sucursal y bodega física de AZAH",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nombre": { "type": "string" },
+        "ciudad": { "type": "string" },
+        "comuna": { "type": "string" },
+        "direccion": { "type": "string" },
+        "latitud": { "type": "number" },
+        "longitud": { "type": "number" },
+        "bodegaPrincipal": { "type": "boolean" },
+        "activa": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nombre", "ciudad", "comuna", "direccion", "latitud", "longitud", "bodegaPrincipal", "activa", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Producto del catálogo departamental AZAH",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sku": { "type": "string" },
+        "codigoBarras": { "type": "string" },
+        "nombre": { "type": "string" },
+        "marca": { "type": "string" },
+        "categoria": { "type": "string" },
+        "subcategoria": { "type": "string" },
+        "precioCompra": { "type": "integer" },
+        "precioVenta": { "type": "integer" },
+        "descuentoPct": { "type": "integer" },
+        "stockActual": { "type": "integer" },
+        "stockMinimo": { "type": "integer" },
+        "tallas": { "type": "string" },
+        "colores": { "type": "string" },
+        "branchId": { "type": "string" },
+        "fotoUri": { "type": "string" },
+        "estado": { "type": "string", "enum": ["ACTIVO", "INACTIVO", "AGOTADO"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sku", "codigoBarras", "nombre", "marca", "categoria", "subcategoria", "precioCompra", "precioVenta", "descuentoPct", "stockActual", "stockMinimo", "tallas", "colores", "branchId", "fotoUri", "estado", "createdAt", "updatedAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Movimiento de inventario (entrada, salida, transferencia, ajuste, pérdida o daño)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productNombre": { "type": "string" },
+        "sku": { "type": "string" },
+        "tipo": { "type": "string", "enum": ["ENTRADA", "SALIDA", "TRANSFERENCIA", "AJUSTE", "PERDIDA", "DANO"] },
+        "cantidad": { "type": "integer" },
+        "sucursalOrigen": { "type": "string" },
+        "sucursalDestino": { "type": "string" },
+        "motivo": { "type": "string" },
+        "usuarioNombre": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "productNombre", "sku", "tipo", "cantidad", "sucursalOrigen", "sucursalDestino", "motivo", "usuarioNombre", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Venta POS y boleta emitida en CLP",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "folio": { "type": "string" },
+        "branchId": { "type": "string" },
+        "branchNombre": { "type": "string" },
+        "vendedorNombre": { "type": "string" },
+        "clienteId": { "type": "string" },
+        "clienteNombre": { "type": "string" },
+        "itemsResumen": { "type": "string" },
+        "itemsCount": { "type": "integer" },
+        "subtotalNeto": { "type": "integer" },
+        "ivaMonto": { "type": "integer" },
+        "ivaPct": { "type": "integer" },
+        "descuentoTotal": { "type": "integer" },
+        "totalClp": { "type": "integer" },
+        "medioPago": { "type": "string", "enum": ["EFECTIVO", "DEBITO", "CREDITO", "TRANSFERENCIA", "WEBPAY"] },
+        "estado": { "type": "string", "enum": ["COMPLETADA", "ANULADA", "DEVUELTA"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "folio", "branchId", "branchNombre", "vendedorNombre", "clienteId", "clienteNombre", "itemsResumen", "itemsCount", "subtotalNeto", "ivaMonto", "ivaPct", "descuentoTotal", "totalClp", "medioPago", "estado", "createdAt", "updatedAt"]
+    },
+    "OnlineOrder": {
+      "title": "OnlineOrder",
+      "description": "Pedido online con despacho a domicilio georreferenciado o retiro en tienda",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "numeroPedido": { "type": "string" },
+        "clienteId": { "type": "string" },
+        "clienteNombre": { "type": "string" },
+        "clienteTelefono": { "type": "string" },
+        "tipoEntrega": { "type": "string", "enum": ["DOMICILIO", "RETIRO_TIENDA"] },
+        "direccion": { "type": "string" },
+        "comuna": { "type": "string" },
+        "latitud": { "type": "number" },
+        "longitud": { "type": "number" },
+        "branchId": { "type": "string" },
+        "itemsResumen": { "type": "string" },
+        "totalClp": { "type": "integer" },
+        "estado": { "type": "string", "enum": ["RECIBIDO", "CONFIRMADO", "PREPARANDO", "ENVIADO", "ENTREGADO", "CANCELADO", "DEVUELTO"] },
+        "repartidor": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "numeroPedido", "clienteId", "clienteNombre", "clienteTelefono", "tipoEntrega", "direccion", "comuna", "latitud", "longitud", "branchId", "itemsResumen", "totalClp", "estado", "repartidor", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Ficha de cliente, preferencias, historial y reclamos",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nombre": { "type": "string" },
+        "rut": { "type": "string" },
+        "email": { "type": "string" },
+        "telefono": { "type": "string" },
+        "direccion": { "type": "string" },
+        "comuna": { "type": "string" },
+        "preferencias": { "type": "string" },
+        "reclamosCount": { "type": "integer" },
+        "ultimoReclamo": { "type": "string" },
+        "totalComprasClp": { "type": "integer" },
+        "cantidadCompras": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nombre", "rut", "email", "telefono", "direccion", "comuna", "preferencias", "reclamosCount", "ultimoReclamo", "totalComprasClp", "cantidadCompras", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Proveedor, órdenes de compra y cuentas por pagar",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "razonSocial": { "type": "string" },
+        "rut": { "type": "string" },
+        "contacto": { "type": "string" },
+        "telefono": { "type": "string" },
+        "email": { "type": "string" },
+        "categoria": { "type": "string" },
+        "cuentaPendienteClp": { "type": "integer" },
+        "ultimaOrdenEstado": { "type": "string", "enum": ["SIN_ORDENES", "ORDEN_EMITIDA", "EN_TRANSITO", "RECIBIDA"] },
+        "ultimaOrdenTotalClp": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "razonSocial", "rut", "contacto", "telefono", "email", "categoria", "cuentaPendienteClp", "ultimaOrdenEstado", "ultimaOrdenTotalClp", "createdAt", "updatedAt"]
+    },
+    "CashSession": {
+      "title": "CashSession",
+      "description": "Sesión de caja, arqueo y cierre",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "branchId": { "type": "string" },
+        "branchNombre": { "type": "string" },
+        "cajeroNombre": { "type": "string" },
+        "montoInicialClp": { "type": "integer" },
+        "ingresosEfectivoClp": { "type": "integer" },
+        "ingresosTarjetaClp": { "type": "integer" },
+        "ingresosTransferenciaClp": { "type": "integer" },
+        "egresosClp": { "type": "integer" },
+        "arqueoRealClp": { "type": "integer" },
+        "diferenciaClp": { "type": "integer" },
+        "estado": { "type": "string", "enum": ["ABIERTA", "CERRADA"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "branchId", "branchNombre", "cajeroNombre", "montoInicialClp", "ingresosEfectivoClp", "ingresosTarjetaClp", "ingresosTransferenciaClp", "egresosClp", "arqueoRealClp", "diferenciaClp", "estado", "createdAt", "updatedAt"]
+    },
+    "FinanceEntry": {
+      "title": "FinanceEntry",
+      "description": "Movimiento financiero de ingreso o gasto",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "concepto": { "type": "string" },
+        "categoria": { "type": "string" },
+        "tipo": { "type": "string", "enum": ["INGRESO", "GASTO"] },
+        "montoClp": { "type": "integer" },
+        "medioPago": { "type": "string" },
+        "branchId": { "type": "string" },
+        "comprobante": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "concepto", "categoria", "tipo", "montoClp", "medioPago", "branchId", "comprobante", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Personal de tienda y rol asignado",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nombre": { "type": "string" },
+        "email": { "type": "string" },
+        "rol": { "type": "string", "enum": ["ADMINISTRADOR", "GERENTE", "SUPERVISOR", "VENDEDOR", "BODEGUERO", "CAJERO"] },
+        "branchId": { "type": "string" },
+        "activo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nombre", "email", "rol", "branchId", "activo", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Registro inmutable de acciones administrativas",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorNombre": { "type": "string" },
+        "actorRol": { "type": "string" },
+        "modulo": { "type": "string" },
+        "accion": { "type": "string" },
+        "detalle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorNombre", "actorRol", "modulo", "accion", "detalle", "createdAt", "updatedAt"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Configuración comercial de AZAH",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "razonSocial": { "type": "string" },
+        "rutEmpresa": { "type": "string" },
+        "giro": { "type": "string" },
+        "ivaPct": { "type": "integer" },
+        "moneda": { "type": "string" },
+        "notificacionesStockBajo": { "type": "boolean" },
+        "notificacionesPedidos": { "type": "boolean" },
+        "offlinePosSync": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "razonSocial", "rutEmpresa", "giro", "ivaPct", "moneda", "notificacionesStockBajo", "notificacionesPedidos", "offlinePosSync", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil del operador autenticado"
+    },
+    "/users/{userId}/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Sucursales y bodegas"
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Catálogo de productos"
+    },
+    "/users/{userId}/inventoryMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/InventoryMovement" },
+      "description": "Movimientos de inventario"
+    },
+    "/users/{userId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Ventas POS y boletas"
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OnlineOrder" },
+      "description": "Pedidos online y despachos"
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Clientes y reclamos"
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Proveedores y órdenes"
+    },
+    "/users/{userId}/cashSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CashSession" },
+      "description": "Sesiones de caja y arqueos"
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/FinanceEntry" },
+      "description": "Ingresos y gastos"
+    },
+    "/users/{userId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Personal y roles"
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Registro de auditoría"
+    },
+    "/users/{userId}/storeConfig/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Configuración general de AZAH"
+    }
+  }
+}
