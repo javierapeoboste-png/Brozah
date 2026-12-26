@@ -1,4 +1,4 @@
-name: AZAH Admin Android CI/CD
+name: AZAH Admin Android CI
 
 on:
   push:
@@ -24,37 +24,28 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restaurar google-services.json desde Secret (si aplica)
-        if: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
-        run: echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 -d > app/google-services.json
-
-      - name: Compilar APK de pruebas (Debug)
-        run: ./gradlew :app:assembleDebug
+      - name: Generar debug.keystore si no existe
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Ejecutar pruebas unitarias
         run: ./gradlew :app:testDebugUnitTest
 
-      - name: Subir APK de pruebas
+      - name: Compilar APK Debug
+        run: ./gradlew :app:assembleDebug
+
+      - name: Subir APK Debug como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: azah-admin-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-
-      - name: Restaurar Keystore de firma (Release)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > my-upload-key.jks
-
-      - name: Compilar AAB para Google Play (Release)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease
-
-      - name: Subir AAB de producción
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: azah-admin-release-aab
-          path: app/build/outputs/bundle/release/*.aab
